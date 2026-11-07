@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { query, searchCards } from '@ssil/db';
+import { pgis, query, searchCards } from '@ssil/db';
 
 /**
  * The tools, defined once.
@@ -221,7 +221,7 @@ export const sharedTools: SharedTool[] = [
                 s.payment_details, s.urls AS service_urls, c.phone_numbers,
                 c.organization_name, c.organization_kind, o.purpose AS organization_purpose,
                 c.address, c.city, c.national_service, c.location_accurate,
-                ST_Y(c.geom::geometry) AS lat, ST_X(c.geom::geometry) AS lon,
+                ${pgis()}ST_Y(c.geom::${pgis()}geometry) AS lat, ${pgis()}ST_X(c.geom::${pgis()}geometry) AS lon,
                 s.data_sources, c.updated_at,
                 (SELECT array_agg(tn.name) FROM unnest(c.response_ids) AS t(id)
                    JOIN taxonomy_names tn ON tn.node_id = t.id AND tn.lang = $2) AS provides,
@@ -381,10 +381,10 @@ export const sharedTools: SharedTool[] = [
 
       const near = a.lat !== undefined && a.lon !== undefined;
       const point = near
-        ? `ST_SetSRID(ST_MakePoint($${params.push(a.lon)}::float8, $${params.push(a.lat)}::float8), 4326)::geography`
+        ? `${pgis()}ST_SetSRID(${pgis()}ST_MakePoint($${params.push(a.lon)}::float8, $${params.push(a.lat)}::float8), 4326)::${pgis()}geography`
         : null;
       const cityFilter = a.city ? ` AND c.city = $${params.push(a.city)}::text` : '';
-      const distance = point ? `ST_Distance(c.geom, ${point})` : null;
+      const distance = point ? `${pgis()}ST_Distance(c.geom, ${point})` : null;
 
       const { rows } = await query(
         `WITH target AS (

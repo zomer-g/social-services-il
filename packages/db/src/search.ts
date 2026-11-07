@@ -1,4 +1,5 @@
 import { query } from './pool.js';
+import { pgis } from './postgis.js';
 
 /**
  * Card search.
@@ -181,28 +182,28 @@ async function run(params: SearchParams, mode: MatchMode): Promise<SearchRespons
   if (params.nationalService === 'only') where.push('c.national_service');
   if (params.nationalService === 'exclude') where.push('NOT c.national_service');
 
-  let origin = 'NULL::geography';
+  let origin = `NULL::${pgis()}geography`;
   if (hasPoint) {
-    origin = `ST_SetSRID(ST_MakePoint(${p(params.lon)}::float8, ${p(params.lat)}::float8), 4326)::geography`;
+    origin = `${pgis()}ST_SetSRID(${pgis()}ST_MakePoint(${p(params.lon)}::float8, ${p(params.lat)}::float8), 4326)::${pgis()}geography`;
   }
 
   // A radius or a viewport must not hide nationwide services: they are
   // available at that location too, they just have no pin.
   if (hasPoint && params.radiusKm != null) {
     where.push(
-      `(c.national_service OR (c.geom IS NOT NULL AND ST_DWithin(c.geom, ${origin}, ${p(params.radiusKm * 1000)}::float8)))`,
+      `(c.national_service OR (c.geom IS NOT NULL AND ${pgis()}ST_DWithin(c.geom, ${origin}, ${p(params.radiusKm * 1000)}::float8)))`,
     );
   }
   if (params.bbox) {
     const [w, s, e, n] = params.bbox;
     where.push(
-      `(c.national_service OR (c.geom IS NOT NULL AND ST_Intersects(c.geom::geometry, ` +
-        `ST_MakeEnvelope(${p(w)}::float8, ${p(s)}::float8, ${p(e)}::float8, ${p(n)}::float8, 4326))))`,
+      `(c.national_service OR (c.geom IS NOT NULL AND ${pgis()}ST_Intersects(c.geom::${pgis()}geometry, ` +
+        `${pgis()}ST_MakeEnvelope(${p(w)}::float8, ${p(s)}::float8, ${p(e)}::float8, ${p(n)}::float8, 4326))))`,
     );
   }
 
   const distance = hasPoint
-    ? `CASE WHEN c.geom IS NOT NULL THEN ST_Distance(c.geom, ${origin}) END`
+    ? `CASE WHEN c.geom IS NOT NULL THEN ${pgis()}ST_Distance(c.geom, ${origin}) END`
     : 'NULL::float8';
   const proximity = hasPoint
     ? `CASE
@@ -289,7 +290,7 @@ async function run(params: SearchParams, mode: MatchMode): Promise<SearchRespons
                 v.service_name, v.service_description,
                 v.organization_name, v.organization_short_name, v.organization_kind,
                 v.branch_name, v.address, v.city,
-                ST_Y(v.geom::geometry) AS lat, ST_X(v.geom::geometry) AS lon,
+                ${pgis()}ST_Y(v.geom::${pgis()}geometry) AS lat, ${pgis()}ST_X(v.geom::${pgis()}geometry) AS lon,
                 v.national_service, v.location_accurate, v.phone_numbers,
                 v.response_ids, v.situation_ids, v.score,
                 round(v.distance_m)::int AS distance_m,

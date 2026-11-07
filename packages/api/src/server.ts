@@ -1,9 +1,16 @@
+import { ensurePostgisSchema } from '@ssil/db';
 import { createApp } from './app.js';
 import { bootstrap } from './bootstrap.js';
 import { config } from './config.js';
 import { kickBenchmarks } from './routes/benchmark.js';
 
 const app = createApp();
+
+// Read where PostGIS lives before the first request builds spatial SQL. It
+// never throws; without an answer the names stay unqualified, as before.
+await ensurePostgisSchema().catch((err: Error) => {
+  console.error('[error] PostGIS schema not read at boot:', err.message);
+});
 
 // Bind 0.0.0.0: the health probe reaches the container from outside, so
 // listening on localhost alone fails the deploy.

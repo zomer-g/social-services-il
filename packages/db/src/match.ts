@@ -1,4 +1,5 @@
 import { query } from './pool.js';
+import { pgis } from './postgis.js';
 
 /**
  * Does this already exist here?
@@ -235,7 +236,7 @@ export function buildMatchQuery(input: MatchInput): { sql: string; args: unknown
     );
   }
 
-  const origin = `ST_SetSRID(ST_MakePoint(${lonParam}::float8, ${latParam}::float8), 4326)::geography`;
+  const origin = `${pgis()}ST_SetSRID(${pgis()}ST_MakePoint(${lonParam}::float8, ${latParam}::float8), 4326)::${pgis()}geography`;
 
   const sql = `
     WITH names AS (
@@ -273,7 +274,7 @@ export function buildMatchQuery(input: MatchInput): { sql: string; args: unknown
       c.city, c.address, c.national_service,
       c.phone_numbers, c.response_ids, c.updated_at,
       CASE WHEN ${latParam}::float8 IS NOT NULL AND c.geom IS NOT NULL
-           THEN round(ST_Distance(c.geom, ${origin}))::int END AS distance_m,
+           THEN round(${pgis()}ST_Distance(c.geom, ${origin}))::int END AS distance_m,
       (SELECT count(*)::int FROM service_links sl
         WHERE sl.service_id = c.service_id AND sl.status = 'confirmed') AS existing_links,
 
@@ -305,7 +306,7 @@ export function buildMatchQuery(input: MatchInput): { sql: string; args: unknown
         WHEN ${cityParam}::text IS NOT NULL AND c.city IS NOT NULL
              AND c.city = COALESCE(ssil_resolve_city(${cityParam}), ${cityParam}) THEN 1.0
         WHEN ${latParam}::float8 IS NOT NULL AND c.geom IS NOT NULL
-             THEN 1.0 / (1.0 + (ST_Distance(c.geom, ${origin}) / 1000.0) / 5.0)
+             THEN 1.0 / (1.0 + (${pgis()}ST_Distance(c.geom, ${origin}) / 1000.0) / 5.0)
         -- A nationwide service is delivered in the candidate's town too, so
         -- its lack of a pin there says nothing either way.
         WHEN c.national_service THEN NULL

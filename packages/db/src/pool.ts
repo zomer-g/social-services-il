@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { readPostgisSchema } from './postgis.js';
 
 const { Pool } = pg;
 
@@ -11,6 +12,7 @@ pg.types.setTypeParser(1700, (v) => (v === null ? null : Number(v)));
 pg.types.setTypeParser(20, (v) => (v === null ? null : Number(v))); // int8
 
 let pool: pg.Pool | undefined;
+let postgisRead: Promise<unknown> = Promise.resolve();
 
 /**
  * TLS is opt-in via the connection string, because the database the platform
@@ -40,7 +42,23 @@ export function getPool(): pg.Pool {
     ssl: sslOption(connectionString),
   });
   pool.on('error', (err) => console.error('[error] idle postgres client:', err.message));
+  // Where PostGIS lives is read when the pool starts, and again on every new
+  // connection, so a move of the extension (xhost is moving it from its old
+  // schema to `postgis`) is picked up without a restart. See postgis.ts.
+  pool.on('connect', (client) => {
+    void readPostgisSchema(client);
+  });
+  postgisRead = readPostgisSchema(pool);
   return pool;
+}
+
+/**
+ * Resolves once the pool has read where PostGIS lives. The server awaits it
+ * before it listens, so no request builds SQL with the schema still unknown.
+ */
+export async function ensurePostgisSchema(): Promise<void> {
+  getPool();
+  await postgisRead;
 }
 
 /**
@@ -90,4 +108,5 @@ export async function transaction<T>(fn: (client: pg.PoolClient) => Promise<T>):
 export async function closePool(): Promise<void> {
   await pool?.end();
   pool = undefined;
+  postgisRead = Promise.resolve();
 }

@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from 'express';
-import { query, searchCards } from '@ssil/db';
+import { pgis, query, searchCards } from '@ssil/db';
 import { LANGS, type Lang } from '@ssil/core';
 import { BadRequest, bbox, int, list, num, oneOf, point, str } from '../params.js';
 import { outcomeFor, recordSearch } from '../searchlog.js';
@@ -100,7 +100,7 @@ v1Router.get(
               o.urls AS organization_urls, o.email_address AS organization_email,
               c.branch_name, c.address, c.city,
               b.address_details, b.urls AS branch_urls, b.email_address AS branch_email,
-              ST_Y(c.geom::geometry) AS lat, ST_X(c.geom::geometry) AS lon,
+              ${pgis()}ST_Y(c.geom::${pgis()}geometry) AS lat, ${pgis()}ST_X(c.geom::${pgis()}geometry) AS lon,
               c.national_service, c.location_accurate, c.phone_numbers,
               c.score, c.updated_at,
               (SELECT json_agg(json_build_object('id', t.node_id, 'name', tn.name) ORDER BY tn.name)
@@ -271,7 +271,7 @@ v1Router.get(
     const [cards, taxonomy] = await Promise.all([
       query<CardRow>(
         `SELECT service_id, organization_id, organization_name, organization_kind, city,
-                ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon,
+                ${pgis()}ST_Y(geom::${pgis()}geometry) AS lat, ${pgis()}ST_X(geom::${pgis()}geometry) AS lon,
                 national_service, location_accurate, phone_numbers, response_ids, situation_ids
            FROM cards
           ORDER BY card_id`,
@@ -307,7 +307,7 @@ v1Router.get(
       `SELECT card_id, service_id, branch_id, organization_id,
               service_name, service_description, organization_name, organization_kind,
               branch_name, address, city,
-              ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon,
+              ${pgis()}ST_Y(geom::${pgis()}geometry) AS lat, ${pgis()}ST_X(geom::${pgis()}geometry) AS lon,
               national_service, location_accurate, phone_numbers,
               response_ids, situation_ids, updated_at
          FROM cards

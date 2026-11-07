@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
-import { query } from '@ssil/db';
+import { pgis, query } from '@ssil/db';
 import { config } from '../config.js';
 import { CORPUS_INSTRUCTIONS, sharedTools, toolsByName } from '../tools.js';
 import { outcomeFor, recordSearch } from '../searchlog.js';
@@ -492,12 +492,12 @@ export async function loadCards(
             c.service_name, c.service_description,
             c.organization_name, c.organization_short_name, c.organization_kind,
             c.branch_name, c.address, c.city,
-            ST_Y(c.geom::geometry) AS lat, ST_X(c.geom::geometry) AS lon,
+            ${pgis()}ST_Y(c.geom::${pgis()}geometry) AS lat, ${pgis()}ST_X(c.geom::${pgis()}geometry) AS lon,
             c.national_service, c.location_accurate, c.phone_numbers,
             c.response_ids, c.situation_ids, c.score, c.updated_at,
             0 AS also_available_at, 0 AS other_organizations,
             CASE WHEN $2::float8 IS NOT NULL AND c.geom IS NOT NULL
-                 THEN round(ST_Distance(c.geom, ST_SetSRID(ST_MakePoint($2::float8, $3::float8), 4326)::geography))::int
+                 THEN round(${pgis()}ST_Distance(c.geom, ${pgis()}ST_SetSRID(${pgis()}ST_MakePoint($2::float8, $3::float8), 4326)::${pgis()}geography))::int
             END AS distance_m
        FROM cards c
        JOIN unnest($1::text[]) WITH ORDINALITY AS o(id, ord) ON o.id = c.card_id
